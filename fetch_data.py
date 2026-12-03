@@ -11,13 +11,26 @@ REGULAR_SEASON_WEEKS = 18
 
 
 def init_db():
+    """Create the games table, or add columns an older database is missing.
+
+    Returns True if an existing table was upgraded, meaning its rows need refetching
+    to fill in the new column.
+    """
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS games
                  (id TEXT PRIMARY KEY, date TEXT, home_team TEXT, away_team TEXT,
-                  home_score INTEGER, away_score INTEGER, status TEXT, updated_at TEXT)''')
+                  home_score INTEGER, away_score INTEGER, status TEXT, updated_at TEXT,
+                  time_tbd INTEGER NOT NULL DEFAULT 0)''')
+
+    columns = {row[1] for row in c.execute("PRAGMA table_info(games)")}
+    upgraded = 'time_tbd' not in columns
+    if upgraded:
+        c.execute("ALTER TABLE games ADD COLUMN time_tbd INTEGER NOT NULL DEFAULT 0")
+
     conn.commit()
     conn.close()
+    return upgraded
 
 
 def _get_events(params=None):
@@ -32,16 +45,23 @@ def _save_events(events):
     now = datetime.now().isoformat(sep=' ')
 
     for event in events:
-        comps = event['competitions'][0]['competitors']
-        home = next(c for c in comps if c.get('homeAway') == 'home')
-        away = next(c for c in comps if c.get('homeAway') == 'away')
+        competition = event['competitions'][0]
+        teams = competition['competitors']
+        home = next(t for t in teams if t.get('homeAway') == 'home')
+        away = next(t for t in teams if t.get('homeAway') == 'away')
         status = event['status']['type'].get('description', 'Scheduled')
+        # ESPN sets timeValid to false when the kickoff time hasn't been announced;
+        # the time in event['date'] is then only a placeholder.
+        time_tbd = competition.get('timeValid') is False
 
-        c.execute('''INSERT OR REPLACE INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
+        c.execute('''INSERT OR REPLACE INTO games
+                     (id, date, home_team, away_team, home_score, away_score, status,
+                      updated_at, time_tbd)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
                   (event['id'], event['date'],
                    home['team']['displayName'], away['team']['displayName'],
                    int(home.get('score') or 0), int(away.get('score') or 0),
-                   status, now))
+                   status, now, int(time_tbd)))
 
     conn.commit()
     conn.close()

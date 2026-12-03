@@ -16,9 +16,12 @@ importlib.reload(fetch_data)
 EASTERN = ZoneInfo("America/New_York")
 
 
-def to_eastern(utc_strings):
-    times = pd.to_datetime(utc_strings, utc=True).dt.tz_convert(EASTERN)
-    return times.dt.strftime("%a %b %-d, %-I:%M %p ET")
+def format_kickoff(games):
+    """Format each game's kickoff in Eastern time, or 'TBD' if ESPN has no time yet."""
+    times = pd.to_datetime(games['date'], utc=True).dt.tz_convert(EASTERN)
+    day = times.dt.strftime("%a %b %-d")
+    clock = times.dt.strftime("%-I:%M %p ET").where(games['time_tbd'] == 0, "TBD")
+    return day + ", " + clock
 
 st.set_page_config(page_title="NFL Stats Pipeline", layout="wide")
 
@@ -38,9 +41,10 @@ def current_season_year():
     return now.year if now.month >= 3 else now.year - 1
 
 # The database isn't checked into git, so build it on first run (e.g. a fresh deploy).
-fetch_data.init_db()
+# If init_db upgraded an older database, refetch so the new columns get filled in.
+upgraded = fetch_data.init_db()
 df = load_games()
-if df.empty:
+if df.empty or upgraded:
     with st.spinner("Loading this season's games..."):
         fetch_data.backfill_season(current_season_year())
         fetch_data.fetch_nfl_data()
@@ -60,7 +64,7 @@ with col3:
 st.subheader("📊 Live Scores")
 if len(df) > 0:
     display_df = df[['date', 'home_team', 'home_score', 'away_team', 'away_score', 'status']].copy()
-    display_df['date'] = to_eastern(display_df['date'])
+    display_df['date'] = format_kickoff(df)
     display_df.columns = ['Date', 'Home', 'H Score', 'Away', 'A Score', 'Status']
     st.dataframe(display_df, width='stretch')
 else:
@@ -71,7 +75,7 @@ st.subheader("🔥 Highest Scoring Games")
 df['total_points'] = df['home_score'] + df['away_score']
 top_games = df.nlargest(5, 'total_points')[['date', 'home_team', 'home_score', 'away_team', 'away_score', 'total_points']].copy()
 if len(top_games) > 0:
-    top_games['date'] = to_eastern(top_games['date'])
+    top_games['date'] = format_kickoff(df.loc[top_games.index])
     st.dataframe(top_games, width='stretch')
 
 # Refresh button

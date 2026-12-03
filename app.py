@@ -62,7 +62,7 @@ if len(df) > 0:
     display_df = df[['date', 'home_team', 'home_score', 'away_team', 'away_score', 'status']].copy()
     display_df['date'] = to_eastern(display_df['date'])
     display_df.columns = ['Date', 'Home', 'H Score', 'Away', 'A Score', 'Status']
-    st.dataframe(display_df, use_container_width=True)
+    st.dataframe(display_df, width='stretch')
 else:
     st.info("No games found")
 
@@ -72,7 +72,7 @@ df['total_points'] = df['home_score'] + df['away_score']
 top_games = df.nlargest(5, 'total_points')[['date', 'home_team', 'home_score', 'away_team', 'away_score', 'total_points']].copy()
 if len(top_games) > 0:
     top_games['date'] = to_eastern(top_games['date'])
-    st.dataframe(top_games, use_container_width=True)
+    st.dataframe(top_games, width='stretch')
 
 # Refresh button
 if st.button("🔄 Refresh Data"):

@@ -2,8 +2,17 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import fetch_data
+
+# ESPN sends kickoff times in UTC; show them in US Eastern, the NFL's standard.
+EASTERN = ZoneInfo("America/New_York")
+
+
+def to_eastern(utc_strings):
+    times = pd.to_datetime(utc_strings, utc=True).dt.tz_convert(EASTERN)
+    return times.dt.strftime("%a %b %-d, %-I:%M %p ET")
 
 st.set_page_config(page_title="NFL Stats Pipeline", layout="wide")
 
@@ -39,12 +48,13 @@ with col2:
     finished = len(df[df['status'] == 'Final'])
     st.metric("Games Finished", finished)
 with col3:
-    st.metric("Last Updated", datetime.now().strftime("%I:%M %p"))
+    st.metric("Last Updated", datetime.now(EASTERN).strftime("%-I:%M %p ET"))
 
 # Live Scores
 st.subheader("📊 Live Scores")
 if len(df) > 0:
     display_df = df[['date', 'home_team', 'home_score', 'away_team', 'away_score', 'status']].copy()
+    display_df['date'] = to_eastern(display_df['date'])
     display_df.columns = ['Date', 'Home', 'H Score', 'Away', 'A Score', 'Status']
     st.dataframe(display_df, use_container_width=True)
 else:
@@ -53,8 +63,9 @@ else:
 # Top Scoring Teams
 st.subheader("🔥 Highest Scoring Games")
 df['total_points'] = df['home_score'] + df['away_score']
-top_games = df.nlargest(5, 'total_points')[['date', 'home_team', 'home_score', 'away_team', 'away_score', 'total_points']]
+top_games = df.nlargest(5, 'total_points')[['date', 'home_team', 'home_score', 'away_team', 'away_score', 'total_points']].copy()
 if len(top_games) > 0:
+    top_games['date'] = to_eastern(top_games['date'])
     st.dataframe(top_games, use_container_width=True)
 
 # Refresh button

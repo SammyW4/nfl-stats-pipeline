@@ -1,10 +1,16 @@
 import streamlit as st
 import sqlite3
 import pandas as pd
+import importlib
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import fetch_data
+
+# Streamlit Cloud applies a push to the running app by re-running this script,
+# but modules that are already imported stay as they were. Reload so a push that
+# changes fetch_data.py takes effect without rebooting the app.
+importlib.reload(fetch_data)
 
 # ESPN sends kickoff times in UTC; show them in US Eastern, the NFL's standard.
 EASTERN = ZoneInfo("America/New_York")

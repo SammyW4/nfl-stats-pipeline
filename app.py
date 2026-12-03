@@ -3,6 +3,8 @@ import sqlite3
 import pandas as pd
 from datetime import datetime
 
+import fetch_data
+
 st.set_page_config(page_title="NFL Stats Pipeline", layout="wide")
 
 st.title("🏈 Live NFL Stats Pipeline")
@@ -15,7 +17,19 @@ def load_games():
     conn.close()
     return df
 
+def current_season_year():
+    # The NFL season runs Sept–Feb, so Jan/Feb games belong to the previous year's season.
+    now = datetime.now()
+    return now.year if now.month >= 3 else now.year - 1
+
+# The database isn't checked into git, so build it on first run (e.g. a fresh deploy).
+fetch_data.init_db()
 df = load_games()
+if df.empty:
+    with st.spinner("Loading this season's games..."):
+        fetch_data.backfill_season(current_season_year())
+        fetch_data.fetch_nfl_data()
+    df = load_games()
 
 # Metrics
 col1, col2, col3 = st.columns(3)
@@ -45,8 +59,6 @@ if len(top_games) > 0:
 
 # Refresh button
 if st.button("🔄 Refresh Data"):
-    import fetch_data
-    fetch_data.init_db()
     fetch_data.fetch_nfl_data()
     st.success("Data updated!")
     st.rerun()

@@ -9,6 +9,16 @@ Real-time NFL data ingestion and visualization dashboard.
 3. Streamlit Dashboard (`app.py`) - Visualizes live scores, analytics, and trends
 4. Live Updates - Refresh button to pull latest data
 
+## Usage
+
+```bash
+python fetch_data.py                 # load the current week's games
+python fetch_data.py --backfill 2026 # load every regular-season week of 2026
+streamlit run app.py                 # start the dashboard
+```
+
+`nfl_stats.db` isn't committed. It is created locally, and the dashboard loads the current season automatically on its first run.
+
 ## Features
 
 - Real-time NFL game scores from ESPN API
